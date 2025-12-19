@@ -1,166 +1,240 @@
-{% extends "base.html" %}
+{% extends "base.html" %} {% block content %}
 
+<div class="row justify-content-center">
+  <div class="col-12">
+    <form method="POST">
+      {% csrf_token %}
 
-{% block content %}
+      <h4 class="mb-3"><span class="badge bg-primary">1</span> ورودی گرامر</h4>
+      <div
+        class="alert alert-light border shadow-sm small text-end"
+        role="alert"
+      >
+        <p class="mb-1">
+          <strong>فرمت استاندارد:</strong> جداسازی با <code>-></code> و
+          <code>|</code>. رشته خالی: <code>epsilon</code>.
+        </p>
+      </div>
 
-    <div class="row justify-content-center">
-        <div class="col-12">
-            <form method="POST">
-                {% csrf_token %}
-                
-                <h4 class="mb-3"><span class="badge bg-primary">1</span> ورودی گرامر</h4>
-                <div class="alert alert-light border shadow-sm small text-end" role="alert">
-                    <p class="mb-1"><strong>فرمت استاندارد:</strong> جداسازی با <code>-></code> و <code>|</code>. رشته خالی: <code>epsilon</code>.</p>
-                </div>
+      <textarea
+        name="grammar_input"
+        class="form-control shadow-sm mb-4"
+        rows="6"
+        dir="ltr"
+        style="
+          font-family: 'Consolas', monospace;
+          font-size: 1.1em;
+          background-color: #fafafa;
+          border: 2px solid #ced4da;
+        "
+        required
+      >
+{{ last_input|default:default_grammar }}</textarea
+      >
 
-                <textarea name="grammar_input" class="form-control shadow-sm mb-4" rows="6" dir="ltr" 
-                          style="font-family: 'Consolas', monospace; font-size: 1.1em; background-color: #fafafa; border: 2px solid #ced4da;" 
-                          required>{{ last_input|default:default_grammar }}</textarea>
+      <h4 class="mb-3">
+        <span class="badge bg-primary">2</span> رشته ورودی برای تست (اختیاری)
+      </h4>
+      <div
+        class="alert alert-light border shadow-sm small text-end"
+        role="alert"
+      >
+        <p class="mb-0">
+          <strong>نکته:</strong> توکن‌ها را با **فاصله** از هم جدا کنید (مثال:
+          <code>id + id</code> یا <code>( id )</code>).
+        </p>
+      </div>
 
-                <h4 class="mb-3"><span class="badge bg-primary">2</span> رشته ورودی برای تست (اختیاری)</h4>
-                <div class="alert alert-light border shadow-sm small text-end" role="alert">
-                    <p class="mb-0"><strong>نکته:</strong> توکن‌ها را با **فاصله** از هم جدا کنید (مثال: <code>id + id</code> یا <code>( id )</code>).</p>
-                </div>
-                
-                <input type="text" name="test_string" class="form-control shadow-sm mb-4" dir="ltr"
-                       style="font-family: 'Consolas', monospace; font-size: 1.1em; border: 2px solid #ced4da;"
-                       value="{{ last_string|default:default_string }}" placeholder="مثال: id + id * id">
+      <input
+        type="text"
+        name="test_string"
+        class="form-control shadow-sm mb-4"
+        dir="ltr"
+        style="
+          font-family: 'Consolas', monospace;
+          font-size: 1.1em;
+          border: 2px solid #ced4da;
+        "
+        value="{{ last_string|default:default_string }}"
+        placeholder="مثال: id + id * id"
+      />
 
-                {% if error %}
-                    <div class="alert alert-danger shadow-sm" role="alert"><strong>خطا:</strong> {{ error }}</div>
-                {% endif %}
+      {% if error %}
+      <div class="alert alert-danger shadow-sm" role="alert">
+        <strong>خطا:</strong> {{ error }}
+      </div>
+      {% endif %}
 
-                <button type="submit" class="btn btn-success btn-lg w-100 fw-bold shadow-sm">شروع پردازش و تست</button>
-            </form>
-        </div>
+      <button
+        type="submit"
+        class="btn btn-success btn-lg w-100 fw-bold shadow-sm"
+      >
+        شروع پردازش و تست
+      </button>
+    </form>
+  </div>
+</div>
+
+{% if results %}
+<hr class="my-5 border-2" />
+
+<div
+  class="alert {% if results.is_ll1 %}alert-success{% else %}alert-danger{% endif %} text-center fs-4 shadow-sm fw-bold p-4 rounded-3"
+>
+  {% if results.is_ll1 %} ✅ گرامر مورد نظر یک گرامر **LL(1)** است. {% else %}
+  <div
+    class="alert alert-danger"
+    role="alert"
+    style="direction: rtl; text-align: right"
+  >
+    <h4 class="alert-heading">❌ گرامر مورد نظر یک گرامر **LL(1)** نیست.</h4>
+  </div>
+  <div
+    class="alert alert-danger"
+    role="alert"
+    style="direction: rtl; text-align: right"
+  >
+    <p class="mb-0">
+      <strong>دلیل خطا:</strong><br />
+      {{ results.error|linebreaksbr }}
+    </p>
+  </div>
+  {% endif %}
+</div>
+
+{% if parse_result %}
+<div class="mt-5 mb-5">
+  <h4 class="mb-3 border-bottom pb-2">
+    🔍 نتیجه تست رشته ورودی:
+    <span dir="ltr" class="text-primary">{{ last_string }}</span>
+  </h4>
+
+  {% if parse_result.accepted %}
+  <div class="alert alert-success fw-bold text-center">
+    ✅ رشته توسط گرامر پذیرفته شد.
+  </div>
+  {% else %}
+  <div class="alert alert-danger fw-bold text-center">
+    ❌ رشته رد شد. ({{ parse_result.error }})
+  </div>
+  {% endif %}
+
+  <div class="table-responsive shadow-lg rounded" dir="ltr">
+    <table
+      class="table table-custom table-hover text-center mb-0 table-striped"
+    >
+      <thead class="table-dark">
+        <tr>
+          <th>Stack</th>
+          <th>Input Buffer</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody style="font-family: 'Consolas', monospace">
+        {% for step in parse_result.steps %}
+        <tr>
+          <td class="text-start ps-4">{{ step.stack }}</td>
+          <td class="text-end pe-4">{{ step.input }}</td>
+          <td
+            class="fw-bold {% if 'Error' in step.action %}text-danger{% elif 'Accepted' in step.action %}text-success{% else %}text-primary{% endif %}"
+          >
+            {{ step.action }}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% elif results.is_ll1 == False and last_string %}
+<div class="alert alert-warning mt-4 text-center">
+  ⚠️ امکان تست رشته وجود ندارد زیرا گرامر LL(1) نیست.
+</div>
+{% endif %}
+
+<div class="row g-4 mt-2">
+  <div class="col-lg-6">
+    <div class="card h-100 shadow-sm border-0">
+      <div
+        class="card-header bg-warning bg-opacity-10 fw-bold border-warning text-warning-emphasis"
+      >
+        First Sets 🧪
+      </div>
+      <ul class="list-group list-group-flush" dir="ltr">
+        {% for nt, first_set in results.first.items %}
+        <li class="list-group-item d-flex justify-content-between">
+          <span class="fw-bold font-monospace">{{ nt }}</span>
+          <span class="badge bg-secondary">{ {{ first_set }} }</span>
+        </li>
+        {% endfor %}
+      </ul>
     </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100 shadow-sm border-0">
+      <div
+        class="card-header bg-info bg-opacity-10 fw-bold border-info text-info-emphasis"
+      >
+        Follow Sets 🎯
+      </div>
+      <ul class="list-group list-group-flush" dir="ltr">
+        {% for nt, follow_set in results.follow.items %}
+        <li class="list-group-item d-flex justify-content-between">
+          <span class="fw-bold font-monospace">{{ nt }}</span>
+          <span class="badge bg-secondary">{ {{ follow_set }} }</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
 
-    {% if results %}
-        <hr class="my-5 border-2">
-        
-        <div class="alert {% if results.is_ll1 %}alert-success{% else %}alert-danger{% endif %} text-center fs-4 shadow-sm fw-bold p-4 rounded-3">
-            {% if results.is_ll1 %}
-                ✅ گرامر مورد نظر یک گرامر **LL(1)** است.
-            {% else %}
-                ❌ گرامر مورد نظر یک گرامر **LL(1)** نیست.
-            {% endif %}
-        </div>
+<div class="mt-5">
+  <h4 class="mb-3 border-bottom pb-2">📋 جدول تجزیه LL(1)</h4>
+  <div class="table-responsive shadow-lg rounded" dir="ltr">
+    <table class="table table-custom table-hover text-center mb-0">
+      <thead>
+        <tr>
+          {% for header in results.parse_table.header %}
+          <th>{{ header|default:'NT' }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in results.parse_table.rows %}
+        <tr>
+          {% for cell in row %} {% if forloop.first %}
+          <td class="nt-col">{{ cell }}</td>
+          {% else %}
+          <td class="{% if cell == '' %}bg-light{% else %}bg-white{% endif %}">
+            {% if cell %}<code>{{ cell }}</code>{% else %}<span
+              class="text-muted opacity-25"
+              >&mdash;</span
+            >{% endif %}
+          </td>
+          {% endif %} {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
 
-        {% if parse_result %}
-            <div class="mt-5 mb-5">
-                <h4 class="mb-3 border-bottom pb-2">🔍 نتیجه تست رشته ورودی: <span dir="ltr" class="text-primary">{{ last_string }}</span></h4>
-                
-                {% if parse_result.accepted %}
-                    <div class="alert alert-success fw-bold text-center">✅ رشته توسط گرامر پذیرفته شد.</div>
-                {% else %}
-                    <div class="alert alert-danger fw-bold text-center">❌ رشته رد شد. ({{ parse_result.error }})</div>
-                {% endif %}
-
-                <div class="table-responsive shadow-lg rounded" dir="ltr">
-                    <table class="table table-custom table-hover text-center mb-0 table-striped">
-                        <thead class="table-dark">
-                            <tr>
-                                <th>Stack</th>
-                                <th>Input Buffer</th>
-                                <th>Action</th>
-                            </tr>
-                        </thead>
-                        <tbody style="font-family: 'Consolas', monospace;">
-                            {% for step in parse_result.steps %}
-                                <tr>
-                                    <td class="text-start ps-4">{{ step.stack }}</td>
-                                    <td class="text-end pe-4">{{ step.input }}</td>
-                                    <td class="fw-bold {% if 'Error' in step.action %}text-danger{% elif 'Accepted' in step.action %}text-success{% else %}text-primary{% endif %}">
-                                        {{ step.action }}
-                                    </td>
-                                </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        {% elif results.is_ll1 == False and last_string %}
-             <div class="alert alert-warning mt-4 text-center">
-                ⚠️ امکان تست رشته وجود ندارد زیرا گرامر LL(1) نیست.
-             </div>
-        {% endif %}
-
-        <div class="row g-4 mt-2">
-            <div class="col-lg-6">
-                <div class="card h-100 shadow-sm border-0">
-                    <div class="card-header bg-warning bg-opacity-10 fw-bold border-warning text-warning-emphasis">First Sets 🧪</div>
-                    <ul class="list-group list-group-flush" dir="ltr">
-                        {% for nt, first_set in results.first.items %}
-                            <li class="list-group-item d-flex justify-content-between">
-                                <span class="fw-bold font-monospace">{{ nt }}</span>
-                                <span class="badge bg-secondary">{ {{ first_set }} }</span>
-                            </li>
-                        {% endfor %}
-                    </ul>
-                </div>
-            </div>
-            <div class="col-lg-6">
-                <div class="card h-100 shadow-sm border-0">
-                    <div class="card-header bg-info bg-opacity-10 fw-bold border-info text-info-emphasis">Follow Sets 🎯</div>
-                    <ul class="list-group list-group-flush" dir="ltr">
-                        {% for nt, follow_set in results.follow.items %}
-                            <li class="list-group-item d-flex justify-content-between">
-                                <span class="fw-bold font-monospace">{{ nt }}</span>
-                                <span class="badge bg-secondary">{ {{ follow_set }} }</span>
-                            </li>
-                        {% endfor %}
-                    </ul>
-                </div>
-            </div>
-        </div>
-
-        <div class="mt-5">
-            <h4 class="mb-3 border-bottom pb-2">📋 جدول تجزیه LL(1)</h4>
-            <div class="table-responsive shadow-lg rounded" dir="ltr">
-                <table class="table table-custom table-hover text-center mb-0">
-                    <thead>
-                        <tr>
-                            {% for header in results.parse_table.header %}
-                                <th>{{ header|default:'NT' }}</th>
-                            {% endfor %}
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for row in results.parse_table.rows %}
-                            <tr>
-                                {% for cell in row %}
-                                    {% if forloop.first %}
-                                        <td class="nt-col">{{ cell }}</td>
-                                    {% else %}
-                                        <td class="{% if cell == '' %}bg-light{% else %}bg-white{% endif %}">
-                                            {% if cell %}<code>{{ cell }}</code>{% else %}<span class="text-muted opacity-25">&mdash;</span>{% endif %}
-                                        </td>
-                                    {% endif %}
-                                {% endfor %}
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-        {% if results.collisions %}
-            <div class="mt-5">
-                <h5 class="text-danger fw-bold border-bottom border-danger pb-2">خطاهای برخورد:</h5>
-                <div class="row g-3" dir="ltr">
-                    {% for collision in results.collisions %}
-                        <div class="col-md-6">
-                            <div class="alert alert-danger shadow-sm">
-                                <strong>M[{{ collision.nt }}, {{ collision.t }}]</strong><br>
-                                Old: <code>{{ collision.previous }}</code><br>
-                                New: <code>{{ collision.new }}</code>
-                            </div>
-                        </div>
-                    {% endfor %}
-                </div>
-            </div>
-        {% endif %}
-
-    {% endif %}
-
-{% endblock %}
+{% if results.collisions %}
+<div class="mt-5">
+  <h5 class="text-danger fw-bold border-bottom border-danger pb-2">
+    خطاهای برخورد:
+  </h5>
+  <div class="row g-3" dir="ltr">
+    {% for collision in results.collisions %}
+    <div class="col-md-6">
+      <div class="alert alert-danger shadow-sm">
+        <strong>M[{{ collision.nt }}, {{ collision.t }}]</strong><br />
+        Old: <code>{{ collision.previous }}</code><br />
+        New: <code>{{ collision.new }}</code>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %} {% endif %} {% endblock %}

@@ -1,4 +1,3 @@
-
 # ll1_app/parser_logic.py
 
 import collections
@@ -9,6 +8,7 @@ class LL1Parser:
         self.grammar = grammar
         self.non_terminals = set(grammar.keys())
         self.terminals = self._find_terminals()
+        # انتخاب اولین کلید به عنوان استارت سیمبل (در دیکشنری‌های پایتون ۳.۷+ ترتیب حفظ می‌شود)
         self.start_symbol = list(grammar.keys())[0] 
         self.first_sets = {}
         self.follow_sets = {}
@@ -24,6 +24,35 @@ class LL1Parser:
                         terminals.add(symbol)
         terminals.add('$')
         return terminals
+
+    # --- بررسی بازگشت به چپ مستقیم ---
+    def check_left_recursion(self):
+        errors = []
+        for nt, productions in self.grammar.items():
+            for prod in productions:
+                symbols = prod.split()
+                # اگر اولین نماد سمت راست، همان غیرپایانه سمت چپ باشد
+                if symbols and symbols[0] == nt:
+                    errors.append(f"⛔ بازگشت به چپ در قانون: {nt} -> {prod}")
+        return errors
+
+    # --- بررسی فاکتور مشترک چپ ---
+    def check_left_factors(self):
+        errors = []
+        for nt, productions in self.grammar.items():
+            first_symbols = collections.defaultdict(list)
+            for prod in productions:
+                if prod == 'epsilon':
+                    continue
+                symbols = prod.split()
+                if symbols:
+                    first_symbols[symbols[0]].append(prod)
+            
+            for symbol, prod_list in first_symbols.items():
+                if len(prod_list) > 1:
+                    formatted_prods = [f"{nt} -> {p}" for p in prod_list]
+                    errors.append(f"⚠️ فاکتور مشترک چپ با نماد '{symbol}' بین قوانین: {', '.join(formatted_prods)}")
+        return errors
 
     def calculate_first_of_string(self, production):
         symbols = production.split()
@@ -107,29 +136,74 @@ class LL1Parser:
         self.results['follow'] = formatted_follow
 
     def build_parse_table_and_check_ll1(self):
+        # 1. بررسی‌های ساختاری (بازگشت به چپ و فاکتور مشترک)
+        left_rec_errors = self.check_left_recursion()
+        left_fact_errors = self.check_left_factors()
+        
+        # اگر خطای ساختاری باشد، همان ابتدا گزارش می‌دهیم
+        if left_rec_errors or left_fact_errors:
+            self.results['is_ll1'] = False
+            all_errors = left_rec_errors + left_fact_errors
+            # اتصال خطاها با خط جدید برای نمایش خوانا
+            self.results['error'] = "\n".join(all_errors)
+            self.results['collisions'] = [] 
+            self.results['parse_table'] = {'header': [], 'rows': []}
+            return self.results
+
+        # 2. ساخت جدول و بررسی تداخل‌ها
         is_ll1 = True
         self.results['collisions'] = []
+        collision_messages = []
+
         for nt in self.non_terminals: self.parse_table[nt] = {t: None for t in self.terminals}
         
         for non_terminal, productions in self.grammar.items():
             for production in productions:
                 first_of_prod = self.calculate_first_of_string(production)
                 target_terminals = set()
+                
+                # قانون محاسبه خانه‌های جدول
                 if 'epsilon' in first_of_prod:
                     target_terminals.update(self.follow_sets[non_terminal])
                     target_terminals.update(first_of_prod - {'epsilon'})
-                else: target_terminals.update(first_of_prod)
+                else:
+                    target_terminals.update(first_of_prod)
                 
                 prod_display = production if production != 'epsilon' else 'ε'
+                
                 for t in target_terminals:
                     if t == 'epsilon': continue
+                    
+                    # بررسی پر بودن خانه (تداخل)
                     if self.parse_table[non_terminal][t] is not None:
                         prev_prod = self.parse_table[non_terminal][t].split('->')[1].strip()
-                        self.results['collisions'].append({'nt': non_terminal, 't': t, 'previous': f"{non_terminal} -> {prev_prod}", 'new': f"{non_terminal} -> {prod_display}"})
+                        
+                        # ذخیره آبجکت تداخل برای استفاده‌های احتمالی دیگر
+                        self.results['collisions'].append({
+                            'nt': non_terminal, 
+                            't': t, 
+                            'previous': f"{non_terminal} -> {prev_prod}", 
+                            'new': f"{non_terminal} -> {prod_display}"
+                        })
+                        
+                        # ساخت پیام خطای دقیق برای این تداخل
+                        msg = f"❌ تداخل در خانه M[{non_terminal}, {t}]: تلاش برای نوشتن '{non_terminal} -> {prod_display}' اما قبلاً '{non_terminal} -> {prev_prod}' وجود داشت."
+                        collision_messages.append(msg)
+                        
                         is_ll1 = False
-                    else: self.parse_table[non_terminal][t] = f"{non_terminal} -> {prod_display}"
+                    else:
+                        self.parse_table[non_terminal][t] = f"{non_terminal} -> {prod_display}"
 
         self.results['is_ll1'] = is_ll1
+        
+        if not is_ll1:
+            if collision_messages:
+                # اگر تداخل داشتیم، همه را لیست کن
+                self.results['error'] = "\n".join(collision_messages)
+            elif not self.results.get('error'):
+                self.results['error'] = "گرامر LL(1) نیست (تداخل نامشخص)."
+
+        # آماده‌سازی داده‌های جدول برای نمایش
         header = sorted([t for t in self.terminals if t != 'epsilon'])
         table_data = {'header': ['NT'] + header, 'rows': []}
         for nt in sorted(self.non_terminals):
@@ -139,21 +213,21 @@ class LL1Parser:
                 row.append(cell.split('->')[1].strip() if cell else '')
             table_data['rows'].append(row)
         self.results['parse_table'] = table_data
+        
         return self.results
 
-    # --- متد جدید برای بررسی رشته ورودی ---
     def parse_input_string(self, input_string):
         """
         رشته ورودی را می‌گیرد و مراحل تجزیه پشته‌ای را برمی‌گرداند.
         """
         if not self.results.get('is_ll1', False):
-            return {'accepted': False, 'error': 'برای تجزیه رشته، گرامر باید LL(1) باشد.'}
+            msg = self.results.get('error', 'گرامر LL(1) نیست.')
+            return {'accepted': False, 'error': f'خطا: گرامر LL(1) نیست.\nجزئیات خطا:\n{msg}'}
 
-        # آماده‌سازی توکن‌ها (جدا کردن با فاصله و افزودن $)
         tokens = input_string.strip().split() + ['$']
         stack = ['$', self.start_symbol]
         
-        parse_steps = [] # ذخیره مراحل برای نمایش در جدول
+        parse_steps = [] 
         cursor = 0
         accepted = False
         error_msg = None
@@ -162,7 +236,6 @@ class LL1Parser:
             top = stack[-1]
             current_token = tokens[cursor]
             
-            # ثبت وضعیت فعلی
             step_record = {
                 'stack': ' '.join(stack),
                 'input': ' '.join(tokens[cursor:]),
@@ -193,13 +266,12 @@ class LL1Parser:
                      parse_steps.append(step_record)
                      break
                 
-                production_rule = self.parse_table[top][current_token] # فرمت: NT -> X Y Z
+                production_rule = self.parse_table[top][current_token] 
                 rhs = production_rule.split('->')[1].strip()
                 
                 step_record['action'] = f'Output: {production_rule}'
                 stack.pop()
                 
-                # اگر تولید epsilon (یا ε) نباشد، سمت راست را معکوس کرده و به پشته اضافه می‌کنیم
                 if rhs != 'epsilon' and rhs != 'ε':
                     symbols = rhs.split()
                     for sym in reversed(symbols):
